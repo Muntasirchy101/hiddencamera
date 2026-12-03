@@ -2,7 +2,11 @@ name: Build APK
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -29,3 +33,25 @@ jobs:
         with:
           name: HiddenCamChecker-APK
           path: HiddenCamChecker.apk
+
+      # One-tap phone download: github.com/<owner>/<repo>/releases/latest/download/HiddenCamChecker.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Hidden Camera Checker v1.0.${{ github.run_number }}
+          body: "ফোনে HiddenCamChecker.apk ডাউনলোড করে Install করুন।"
+          files: HiddenCamChecker.apk
+          make_latest: true
+
+      # Copy of the APK on its own branch
+      - name: Save APK to apk branch
+        run: |
+          mkdir /tmp/out && cp HiddenCamChecker.apk /tmp/out/
+          cd /tmp/out
+          git init -q -b apk
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add HiddenCamChecker.apk
+          git commit -qm "APK build ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apk
