@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ক্যামেরা চেকার</title>
+<style>
+/* VOICE: calm, simple, big-button safety tool for anyone — one action per screen.
+   IDEA: a torch beam in a dark hotel room; a hidden lens glints back as a red dot.
+   PICTURE: the live camera view with every glint ringed in red.
+   COLOUR and TYPE: night #0f1217, lamp gold #ffd27a, glint red #ff4d4d, safe green #5fd39a; system Bengali font.
+   LAYOUT: home = 4 big numbered step cards; each step its own full screen with a back button. */
+:root{--bg:#0f1217;--card:#181c24;--line:#2a303c;--ink:#eef0f4;--mute:#a3abb9;--gold:#ffd27a;--red:#ff4d4d;--ok:#5fd39a;--pur:#c38bff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.6 "Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit}
+.scr{position:fixed;inset:0;display:none;flex-direction:column;overflow-y:auto;padding:18px 16px 28px}
+.scr.on{display:flex}
+h1{font-size:30px;line-height:1.15;margin:6px 0 6px}
+h2{font-size:24px;line-height:1.2;margin:0}
+h3{font-size:19px;margin:0}
+p{margin:0 0 12px}.mute{color:var(--mute)}.small{font-size:15px}
+.hero{border-radius:20px;padding:18px;margin:8px 0 18px;background:radial-gradient(120% 90% at 85% 0%,#3a2f12 0%,transparent 60%),var(--card);border:1px solid var(--line);display:flex;gap:14px;align-items:center}
+.hero svg{width:96px;height:96px;flex:none}
+.step{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px;min-height:84px;cursor:pointer}
+.step:active{transform:scale(.98);background:#1f2430}
+.num{width:46px;height:46px;border-radius:50%;background:var(--gold);color:#1a1405;font-weight:700;font-size:22px;display:grid;place-items:center;flex:none}
+.step div span{display:block;color:var(--mute);font-size:15px;line-height:1.4}
+.step .go{margin-left:auto;flex:none;opacity:.6}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+.sec{background:transparent;border:1px solid var(--line);border-radius:16px;padding:14px;min-height:60px;font-weight:600;cursor:pointer}
+.sec.warn{border-color:#5a2a2a;color:#ffb3b3}
+.note{margin-top:18px;font-size:14px;color:var(--mute);text-align:center}
+.bar0{display:flex;align-items:center;gap:10px;margin:-4px 0 14px}
+.back{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;flex:none;cursor:pointer}
+.big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:60px;border:0;border-radius:16px;background:var(--gold);color:#1a1405;font-weight:700;font-size:19px;cursor:pointer;margin:6px 0 14px}
+.big.off{background:#262b36;color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+ol{padding-left:22px;margin:0}ol li{margin-bottom:10px}
+/* camera */
+#cam{padding:0;background:#000}
+#view{position:absolute;inset:0;width:100%;height:100%}
+.top{position:absolute;left:0;right:0;top:0;padding:14px;display:flex;gap:10px;align-items:center;background:linear-gradient(#000c,#0000)}
+.top b{font-size:19px}
+.pill{position:absolute;left:14px;right:14px;top:76px;padding:10px 14px;border-radius:14px;background:#000a;font-weight:600;text-align:center;font-size:16px;transition:background .2s}
+.pill.warn{background:#c62828ee;color:#fff}
+.pill.good{background:#1b5e3bdd}
+.ctrl{position:absolute;left:0;right:0;bottom:0;padding:12px 14px 20px;background:linear-gradient(#0000,#000d 30%)}
+.tip{font-size:15px;color:#dde;text-align:center;margin-bottom:10px}
+.btns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tb{min-height:64px;border-radius:14px;border:1px solid #ffffff33;background:#ffffff14;font-size:14px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.tb.on{background:var(--gold);color:#1a1405;border-color:var(--gold)}
+.tb svg{width:22px;height:22px}
+.sens{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px}
+input[type=range]{flex:1;accent-color:var(--gold);height:32px}
+/* net */
+.prog{height:12px;border-radius:8px;background:#262b36;overflow:hidden;margin:4px 0 8px}
+.prog i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+.dev{border-left:4px solid var(--red);background:#2b1717;border-radius:0 12px 12px 0;padding:10px 14px;margin-bottom:8px}
+.res{border-radius:14px;padding:14px;margin-top:6px}
+.res.good{background:#173326;border:1px solid #2a5c44}
+.res.warn{background:#2b1717;border:1px solid #5a2a2a}
+/* checklist */
+.chk{list-style:none;padding:0;margin:0}
+.chk label{display:flex;gap:14px;align-items:flex-start;padding:14px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.chk input{width:26px;height:26px;margin-top:2px;flex:none;accent-color:var(--ok)}
+.chk b{display:block}.chk span{color:var(--mute);font-size:15px}
+.chk input:checked+div b{color:var(--mute);text-decoration:line-through}
+#vid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<section class="scr on" id="home">
+  <div class="hero">
+    <svg viewBox="0 0 96 96" aria-hidden="true">
+      <circle cx="42" cy="42" r="26" fill="none" stroke="#ffd27a" stroke-width="7"/>
+      <path d="M61 61 L82 82" stroke="#ffd27a" stroke-width="10" stroke-linecap="round"/>
+      <circle cx="42" cy="42" r="9" fill="#ff4d4d"/><circle cx="38" cy="38" r="3" fill="#fff"/>
+    </svg>
+    <div>
+      <h1>হিডেন ক্যামেরা চেকার</h1>
+      <p class="mute small" style="margin:0">হোটেল রুম ৫ মিনিটে চেক করুন। নিচের ৪টি ধাপ একে একে করুন।</p>
+    </div>
+  </div>
+
+  <button class="step" data-go="lens"><span class="num">১</span><div><h3>লেন্স খুঁজুন</h3><span>টর্চ জ্বেলে ক্যামেরা ঘোরান, লুকানো লেন্স লাল দাগে দেখাবে</span></div><svg class="go" width="22" height="22" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></button>
+  <button class="step" data-go="ir"><span class="num">২</span><div><h3>নাইট ভিশন (IR) টেস্ট</h3><span>অন্ধকারে লুকানো ক্যামেরার অদৃশ্য আলো ধরুন</span></div><svg class="go" width="22" height="22" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></button>
+  <button class="step" data-go="net"><span class="num">৩</span><div><h3>Wi-Fi চেক</h3><span>হোটেলের Wi-Fi-তে ক্যামেরা লুকিয়ে আছে কিনা দেখুন</span></div><svg class="go" width="22" height="22" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></button>
+  <button class="step" data-go="mirror"><span class="num">৪</span><div><h3>আয়না টেস্ট</h3><span>আয়নার পেছনে কেউ দেখছে কিনা পরীক্ষা করুন</span></div><svg class="go" width="22" height="22" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></button>
+
+  <div class="two">
+    <button class="sec" data-go="list">কোথায় কোথায় দেখবেন</button>
+    <button class="sec warn" data-go="found">ক্যামেরা পেলে কী করবেন</button>
+  </div>
+  <p class="note">এই অ্যাপ আপনাকে সাহায্য করে, তবে ১০০% গ্যারান্টি দেয় না। সবসময় নিজের চোখেও দেখে নিন।</p>
+</section>
+
+<!-- CAMERA (lens + IR) -->
+<section class="scr" id="cam">
+  <canvas id="view"></canvas>
+  <div class="top">
+    <button class="back" data-back aria-label="ফিরে যান"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></button>
+    <b id="camTitle">লেন্স খুঁজুন</b>
+  </div>
+  <div class="pill" id="pill">ক্যামেরা চালু হচ্ছে…</div>
+  <div class="ctrl">
+    <div class="tip" id="tip"></div>
+    <div class="btns">
+      <button class="tb" id="bTorch"><svg viewBox="0 0 24 24"><path d="M8 2h8l-1 6H9zM9 9h6v13H9z" fill="currentColor"/></svg>টর্চ</button>
+      <button class="tb" id="bRed"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#ff4d4d"/></svg>লাল ফিল্টার</button>
+      <button class="tb" id="bPause"><svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg><span>থামান</span></button>
+      <button class="tb on" id="bSound"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8a5 5 0 010 8" stroke="currentColor" stroke-width="2" fill="none"/></svg>শব্দ</button>
+    </div>
+    <label class="sens">কম<input type="range" id="sens" min="1" max="5" value="3" aria-label="সেনসিটিভিটি">বেশি</label>
+  </div>
+</section>
+
+<!-- NETWORK -->
+<section class="scr" id="net">
+  <div class="bar0"><button class="back" data-back aria-label="ফিরে যান"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></button><h2>Wi-Fi চেক</h2></div>
+  <div class="card small">
+    <p>অনেক লুকানো ক্যামেরা হোটেলের Wi-Fi-তে যুক্ত থাকে। অ্যাপ পুরো নেটওয়ার্কে ক্যামেরার বিশেষ "দরজা" (পোর্ট) খোলা আছে কিনা খুঁজবে।</p>
+    <p style="margin:0"><b>আগে হোটেলের Wi-Fi-তে কানেক্ট করুন।</b> <span id="myip" class="mute"></span></p>
+  </div>
+  <button class="big" id="bScan">স্ক্যান শুরু করুন</button>
+  <div id="netBox" hidden>
+    <div class="prog"><i id="netBar"></i></div>
+    <p class="small mute" id="netTxt">খোঁজা হচ্ছে…</p>
+  </div>
+  <div id="netList"></div>
+  <div id="netRes"></div>
+  <p class="note">অনেক হোটেলের Wi-Fi এক ডিভাইস থেকে আরেক ডিভাইস দেখতে দেয় না। তাই কিছু না পাওয়া মানেই রুম নিরাপদ না। ধাপ ১ ও ২ অবশ্যই করুন।</p>
+</section>
+
+<!-- MIRROR -->
+<section class="scr" id="mirror">
+  <div class="bar0"><button class="back" data-back aria-label="ফিরে যান"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></button><h2>আয়না টেস্ট</h2></div>
+  <button class="big off" id="bMTorch">টর্চ জ্বালান</button>
+  <div class="card">
+    <h3 style="margin-bottom:8px">টর্চ টেস্ট</h3>
+    <ol class="small">
+      <li>রুমের লাইট বন্ধ করুন।</li>
+      <li>উপরের বাটনে টর্চ জ্বালিয়ে ফোনটা আয়নার কাচে একদম চেপে ধরুন।</li>
+      <li>হাত দিয়ে চারপাশ ঢেকে কাচের ভেতর দিয়ে তাকান।</li>
+      <li><b>আয়নার পেছনে ফাঁকা জায়গা, ঘর বা ক্যামেরা দেখা গেলে</b> এটা টু-ওয়ে মিরর হতে পারে।</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:8px">নখ টেস্ট</h3>
+    <p class="small" style="margin:0">আঙুলের নখ আয়নায় ছোঁয়ান। নখ আর তার প্রতিফলনের মাঝে <b>ফাঁক থাকলে সাধারণ আয়না</b>। <b>ফাঁক না থাকলে</b> সন্দেহজনক। টোকা দিলে ফাঁপা আওয়াজ হলেও সাবধান হোন।</p>
+  </div>
+</section>
+
+<!-- CHECKLIST -->
+<section class="scr" id="list">
+  <div class="bar0"><button class="back" data-back aria-label="ফিরে যান"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></button><h2>কোথায় কোথায় দেখবেন</h2></div>
+  <p class="small mute">যে জিনিস বিছানা, বাথরুম, শাওয়ার বা আয়নার দিকে মুখ করা, সেগুলো আগে দেখুন। দেখা শেষ হলে টিক দিন।</p>
+  <div class="prog"><i id="chkBar" style="background:var(--ok)"></i></div>
+  <p class="small" id="chkTxt"></p>
+  <ul class="chk" id="chk"></ul>
+  <button class="big off" id="bReset" style="margin-top:16px">আবার শুরু করুন</button>
+</section>
+
+<!-- FOUND -->
+<section class="scr" id="found">
+  <div class="bar0"><button class="back" data-back aria-label="ফিরে যান"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></button><h2>ক্যামেরা পেলে কী করবেন</h2></div>
+  <div class="card">
+    <ol>
+      <li><b>হাত দেবেন না, ভাঙবেন না।</b> এটা প্রমাণ।</li>
+      <li>দূর থেকে <b>ছবি ও ভিডিও</b> তুলে রাখুন।</li>
+      <li>কাপড় বা টাওয়েল দিয়ে ঢেকে দিন।</li>
+      <li>হোটেল ম্যানেজমেন্টকে জানান এবং <b>রুম বদলাতে</b> বলুন।</li>
+      <li><b>পুলিশকে জানান।</b> বাংলাদেশে জরুরি নম্বর: <b style="color:var(--gold);font-size:20px">৯৯৯</b></li>
+    </ol>
+  </div>
+  <p class="note">বিদেশে থাকলে সেই দেশের জরুরি নম্বরে ফোন করুন।</p>
+</section>
+
+<video id="vid" playsinline muted></video>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const N=window.Native||null;
+const bn=n=>String(n).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+const vib=ms=>{try{N&&N.vibrate(ms)}catch(e){}};
+let cur='home';
+
+/* ---------- navigation ---------- */
+function show(id){
+  if(cur==='cam'&&id!=='cam')stopCam();
+  if(cur==='mirror'&&id!=='mirror')mirrorTorch(false);
+  document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));
+  cur=id;
+  const el=$('#'+id);if(el)el.scrollTop=0;
+}
+window.goBack=()=>{if(cur!=='home'){show('home');return true}return false};
+window.appPause=()=>{if(cur==='cam')stopCam();mirrorTorch(false);if(cur==='cam')show('home')};
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');
+  if(g){const t=g.dataset.go;if(t==='lens'||t==='ir')openCam(t);else{show(t);if(t==='net')netInit()}}
+  if(e.target.closest('[data-back]'))show('home');
+});
+
+/* ---------- spot detection ---------- */
+function detect(d,W,H,sens,ir){
+  const n=W*H,L=new Float32Array(n);
+  for(let i=0;i<n;i++){const j=i*4;L[i]=.299*d[j]+.587*d[j+1]+.114*d[j+2]}
+  const thr=(ir?[245,232,218,204,190]:[248,238,226,214,200])[sens-1];
+  const minC=(ir?[70,55,42,34,26]:[90,72,58,46,36])[sens-1];
+  const maxA=Math.max(12,n*0.002);
+  const seen=new Uint8Array(n),st=[],out=[];
+  for(let p=0;p<n;p++){
+    if(seen[p]||L[p]<thr)continue;
+    let a=0,x0=W,x1=0,y0=H,y1=0,peak=0,sx=0,sy=0,r=0,g=0,b=0;
+    st.push(p);seen[p]=1;
+    while(st.length){
+      const q=st.pop(),x=q%W,y=(q/W)|0;
+      a++;sx+=x;sy+=y;
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      if(L[q]>peak)peak=L[q];
+      r+=d[q*4];g+=d[q*4+1];b+=d[q*4+2];
+      if(a>maxA*3)continue;
+      const nb=[q-1,q+1,q-W,q+W];
+      for(let k=0;k<4;k++){
+        const m=nb[k];
+        if(m<0||m>=n||seen[m])continue;
+        if(Math.abs((m%W)-x)>1)continue;
+        if(L[m]>=thr){seen[m]=1;st.push(m)}
+      }
+    }
+    if(a>maxA)continue;
+    const bw=x1-x0+1,bh=y1-y0+1;
+    if(Math.max(bw,bh)/Math.min(bw,bh)>2.6)continue;
+    const cx=sx/a,cy=sy/a,rad=Math.max(bw,bh)/2+1.5,ring=rad*3+2;
+    let rs=0,rc=0;
+    for(let t=0;t<20;t++){
+      const an=t/20*Math.PI*2,x=Math.round(cx+Math.cos(an)*ring),y=Math.round(cy+Math.sin(an)*ring);
+      if(x>=0&&y>=0&&x<W&&y<H){rs+=L[y*W+x];rc++}
+    }
+    if(!rc)continue;
+    const contrast=peak-rs/rc;
+    if(contrast<minC)continue;
+    const purple=(b/a>g/a+10)&&(r/a>g/a+6);
+    if(ir&&!purple&&peak<235)continue;
+    out.push({x:cx,y:cy,r:rad,purple,score:contrast});
+  }
+  out.sort((u,v)=>v.score-u.score);
+  return out.slice(0,10);
+}
+
+/* keep only spots seen in several frames in a row (cuts false alarms) */
+let tracks=[];
+function track(spots){
+  const nt=[];
+  for(const s of spots){
+    let best=null,bd=1e9;
+    for(const t of tracks){const dx=t.x-s.x,dy=t.y-s.y,dd=dx*dx+dy*dy;if(dd<bd){bd=dd;best=t}}
+    nt.push({x:s.x,y:s.y,r:s.r,purple:s.purple,hit:best&&bd<100?best.hit+1:1,miss:0});
+  }
+  for(const t of tracks){
+    const near=nt.some(o=>{const dx=o.x-t.x,dy=o.y-t.y;return dx*dx+dy*dy<100});
+    if(!near&&t.hit>=3&&t.miss<4)nt.push({x:t.x,y:t.y,r:t.r,purple:t.purple,hit:t.hit,miss:t.miss+1});
+  }
+  tracks=nt.slice(0,20);
+  return tracks.filter(t=>t.hit>=3);
+}
+
+/* ---------- camera ---------- */
+const video=$('#vid'),view=$('#view'),vc=view.getContext('2d');
+const small=document.createElement('canvas'),sc=small.getContext('2d',{willReadFrequently:true});
+let stream=null,vtrack=null,running=false,paused=false,red=false,sound=true,torch=false,torchOK=false,mode='lens',frame=0,shown=[],lastAlert=0,raf=0,ac=null;
+
+const TIPS={
+  lens:'লাইট বন্ধ করুন। ফোনটা চোখের কাছে ধরে <b>ধীরে ধীরে</b> ঘোরান। স্মোক ডিটেক্টর, ঘড়ি, চার্জার, টিভির দিকে তাক করুন।',
+  ir:'রুম <b>পুরো অন্ধকার</b> করুন। সেলফি ক্যামেরা দিয়ে ধীরে ধীরে চারদিক দেখুন। বেগুনি বা সাদা আলোর বিন্দু খুঁজুন।'
+};
+
+function beep(){
+  if(!sound)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    const o=ac.createOscillator(),g=ac.createGain();
+    o.frequency.value=1250;g.gain.value=0.18;o.connect(g);g.connect(ac.destination);
+    o.start();o.stop(ac.currentTime+0.13);
+  }catch(e){}
+}
+function pill(t,c){const p=$('#pill');p.innerHTML=t;p.className='pill'+(c?' '+c:'')}
+
+async function openCam(m){
+  mode=m;show('cam');
+  $('#camTitle').textContent=m==='ir'?'নাইট ভিশন (IR) টেস্ট':'লেন্স খুঁজুন';
+  $('#tip').innerHTML=TIPS[m];
+  $('#bTorch').style.display=m==='ir'?'none':'';
+  $('.btns').style.gridTemplateColumns=m==='ir'?'repeat(3,1fr)':'repeat(4,1fr)';
+  red=false;paused=false;tracks=[];shown=[];
+  $('#bRed').classList.remove('on');setPauseBtn();
+  pill('ক্যামেরা চালু হচ্ছে…');
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:m==='ir'?'user':'environment'},width:{ideal:1280},height:{ideal:720}}});
+  }catch(e){
+    pill('ক্যামেরা চালু হয়নি। ফোনের Settings → Apps → ক্যামেরা চেকার → Permission থেকে Camera চালু করুন।','warn');
+    return;
+  }
+  if(cur!=='cam'){stream.getTracks().forEach(t=>t.stop());return}
+  video.srcObject=stream;
+  try{await video.play()}catch(e){}
+  vtrack=stream.getVideoTracks()[0];
+  let caps={};try{caps=vtrack.getCapabilities?vtrack.getCapabilities():{}}catch(e){}
+  torchOK=!!caps.torch;
+  if(m==='lens'){
+    if(torchOK)await setTorch(true);
+    else $('#tip').innerHTML='এই ফোনে ক্যামেরা চলার সময় টর্চ জ্বলে না। <b>আরেকটা ফোনের টর্চ</b> জ্বালিয়ে এই ফোনের পাশে ধরুন।';
+  }
+  running=true;pill('খোঁজা চলছে… ধীরে ধীরে ফোন ঘোরান');
+  cancelAnimationFrame(raf);loop();
+}
+function stopCam(){
+  running=false;cancelAnimationFrame(raf);
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  vtrack=null;torch=false;$('#bTorch').classList.remove('on');
+}
+async function setTorch(on){
+  if(!vtrack||!torchOK)return;
+  try{await vtrack.applyConstraints({advanced:[{torch:on}]});torch=on}catch(e){torch=false}
+  $('#bTorch').classList.toggle('on',torch);
+}
+function setPauseBtn(){$('#bPause span').textContent=paused?'চালু করুন':'থামান';$('#bPause').classList.toggle('on',paused)}
+
+$('#bTorch').onclick=()=>{
+  if(!torchOK){pill('এই ফোনে ক্যামেরার সাথে টর্চ চলে না। অন্য ফোনের টর্চ ব্যবহার করুন।');return}
+  setTorch(!torch);
+};
+$('#bRed').onclick=()=>{red=!red;$('#bRed').classList.toggle('on',red)};
+$('#bPause').onclick=()=>{paused=!paused;setPauseBtn();if(paused)pill('থামানো আছে। ছবিটা ভালো করে দেখুন।')};
+$('#bSound').onclick=()=>{sound=!sound;$('#bSound').classList.toggle('on',sound)};
+$('#sens').oninput=()=>{tracks=[]};
+
+function loop(){
+  if(!running)return;
+  raf=requestAnimationFrame(loop);
+  if(paused||video.readyState<2)return;
+  const vw=video.videoWidth,vh=video.videoHeight;if(!vw)return;
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const W=Math.round(view.clientWidth*dpr),H=Math.round(view.clientHeight*dpr);
+  if(view.width!==W||view.height!==H){view.width=W;view.height=H}
+  const s=Math.max(W/vw,H/vh),sw=W/s,sh=H/s,sx=(vw-sw)/2,sy=(vh-sh)/2;
+  vc.drawImage(video,sx,sy,sw,sh,0,0,W,H);
+  if(red){vc.globalCompositeOperation='multiply';vc.fillStyle='#ff3030';vc.fillRect(0,0,W,H);vc.globalCompositeOperation='source-over'}
+
+  frame++;
+  if(frame%3===0){
+    const aw=240,ah=Math.max(1,Math.round(aw*H/W));
+    if(small.width!==aw||small.height!==ah){small.width=aw;small.height=ah}
+    sc.drawImage(video,sx,sy,sw,sh,0,0,aw,ah);
+    const spots=detect(sc.getImageData(0,0,aw,ah).data,aw,ah,+$('#sens').value,mode==='ir');
+    const kx=W/aw,ky=H/ah;
+    shown=track(spots).map(t=>({x:t.x*kx,y:t.y*ky,r:t.r*kx,purple:t.purple}));
+    const n=shown.length,np=shown.filter(o=>o.purple).length;
+    if(n){
+      pill(mode==='ir'
+        ?`সন্দেহজনক আলো: ${bn(n)}টি। কাছে গিয়ে দেখুন`
+        :`সন্দেহজনক বিন্দু: ${bn(n)}টি${np?` (বেগুনি ${bn(np)}টি)`:''}। কাছে গিয়ে দেখুন`,'warn');
+      const now=Date.now();
+      if(now-lastAlert>1600){lastAlert=now;beep();vib(140)}
+    }else pill('খোঁজা চলছে… ধীরে ধীরে ফোন ঘোরান');
+  }
+
+  const t=Date.now()/220;
+  shown.forEach((o,i)=>{
+    const R=Math.max(16*dpr,o.r*2.6)+Math.sin(t)*3*dpr;
+    vc.lineWidth=3*dpr;vc.strokeStyle=o.purple?'#c38bff':'#ff4d4d';
+    vc.beginPath();vc.arc(o.x,o.y,R,0,Math.PI*2);vc.stroke();
+    vc.beginPath();vc.arc(o.x,o.y,R+7*dpr,0,Math.PI*2);vc.globalAlpha=.4;vc.stroke();vc.globalAlpha=1;
+    const fs=16*dpr;vc.font=`700 ${fs}px sans-serif`;
+    const tx=Math.min(W-fs*1.4,o.x+R+4*dpr),ty=Math.max(fs+4,o.y-R);
+    vc.fillStyle=o.purple?'#c38bff':'#ff4d4d';vc.fillRect(tx-3,ty-fs,fs*1.25,fs+6);
+    vc.fillStyle='#fff';vc.fillText(bn(i+1),tx+2,ty);
+  });
+}
+
+/* ---------- network ---------- */
+const PORTS={554:'ভিডিও স্ট্রিম (RTSP)',8554:'ভিডিও স্ট্রিম (RTSP)',37777:'Dahua ক্যামেরা',34567:'সস্তা Wi-Fi ক্যামেরা',8000:'Hikvision ক্যামেরা'};
+let netRunning=false;
+function netInit(){
+  let ip='';try{ip=N?N.wifiIp():''}catch(e){}
+  $('#myip').textContent=ip?`আপনার ফোন কানেক্টেড আছে (${ip})`:'এখন কোনো Wi-Fi কানেক্ট নেই মনে হচ্ছে।';
+}
+$('#bScan').onclick=()=>{
+  if(netRunning)return;
+  if(!N){$('#netRes').innerHTML='<div class="res warn">এই ফিচার শুধু অ্যাপের ভেতরে কাজ করে।</div>';return}
+  netRunning=true;$('#bScan').textContent='স্ক্যান চলছে…';$('#bScan').classList.add('off');
+  $('#netBox').hidden=false;$('#netBar').style.width='0';$('#netList').innerHTML='';$('#netRes').innerHTML='';
+  $('#netTxt').textContent='খোঁজা হচ্ছে… ১০–১৫ সেকেন্ড লাগবে';
+  try{N.scanNetwork()}catch(e){netDone(0,'err')}
+};
+window.netProgress=(d,t)=>{$('#netBar').style.width=(d/t*100)+'%';$('#netTxt').textContent=`${bn(d)} / ${bn(t)} ডিভাইস দেখা হয়েছে`};
+window.netFound=o=>{
+  const div=document.createElement('div');div.className='dev';
+  const names=[...new Set(o.ports.map(p=>PORTS[p]||('পোর্ট '+p)))].join(', ');
+  const b=document.createElement('b');b.textContent='সন্দেহজনক ডিভাইস: '+o.ip;
+  const sp=document.createElement('div');sp.className='small';sp.textContent=names;
+  div.append(b,sp);$('#netList').append(div);vib(120);beep();
+};
+window.netDone=(n,st)=>{
+  netRunning=false;$('#bScan').textContent='আবার স্ক্যান করুন';$('#bScan').classList.remove('off');
+  $('#netBar').style.width='100%';
+  if(st==='nowifi'){$('#netBox').hidden=true;$('#netRes').innerHTML='<div class="res warn"><b>Wi-Fi কানেক্ট নেই।</b> আগে হোটেলের Wi-Fi-তে কানেক্ট করে আবার চেষ্টা করুন।</div>';return}
+  $('#netTxt').textContent='স্ক্যান শেষ';
+  $('#netRes').innerHTML=n
+    ?`<div class="res warn"><b>${bn(n)}টি ডিভাইসে ক্যামেরার মতো পোর্ট খোলা পাওয়া গেছে।</b><br><span class="small">এটা হোটেলের নিজস্ব সিকিউরিটি ক্যামেরাও হতে পারে (করিডোর, লবি)। রিসেপশনে জিজ্ঞেস করুন, আর রুমে ধাপ ১ ও ২ ভালো করে করুন।</span></div>`
+    :'<div class="res good"><b>Wi-Fi-তে কোনো ক্যামেরা পাওয়া যায়নি।</b><br><span class="small">তবু ধাপ ১, ২ ও ৪ করে নিন। অনেক ক্যামেরা Wi-Fi ছাড়াই মেমোরি কার্ডে রেকর্ড করে।</span></div>';
+};
+
+/* ---------- mirror torch ---------- */
+let mTorch=false;
+function mirrorTorch(on){
+  if(!on&&!mTorch)return;
+  let ok=false;try{ok=N?N.torch(on):false}catch(e){}
+  mTorch=ok&&on;
+  const b=$('#bMTorch');b.textContent=mTorch?'টর্চ বন্ধ করুন':'টর্চ জ্বালান';b.classList.toggle('off',!mTorch);
+  if(on&&!ok)b.textContent='টর্চ চালু হয়নি, ফোনের নিজের টর্চ ব্যবহার করুন';
+}
+$('#bMTorch').onclick=()=>mirrorTorch(!mTorch);
+
+/* ---------- checklist ---------- */
+const items=[
+ ['স্মোক ডিটেক্টর','সবচেয়ে বেশি লুকানো হয়। ছোট কালো ছিদ্র খুঁজুন।'],
+ ['অ্যালার্ম ঘড়ি ও দেয়াল ঘড়ি','বিশেষ করে বিছানার দিকে মুখ করা।'],
+ ['USB চার্জার ও অ্যাডাপ্টার','প্লাগে লাগানো, যেটা আপনার না।'],
+ ['টিভি ও সেট-টপ বক্স','সামনের কালো অংশ আর নিচের দিক।'],
+ ['এয়ার পিউরিফায়ার','সামনের গ্রিল আর আলোর অংশ।'],
+ ['কাপড় ঝোলানোর হুক','দেয়ালের হুক আর বাথরুমের হুক।'],
+ ['এসি ভেন্ট','গ্রিলের ফাঁকে ছোট লেন্স।'],
+ ['আয়না','আয়না টেস্ট করুন (ধাপ ৪)।'],
+ ['বাথরুম','শাওয়ার বা আয়নার দিকে মুখ করা সবকিছু।'],
+ ['ল্যাম্প ও লাইট','টেবিল ল্যাম্পের নিচ আর শেড।'],
+ ['ছবির ফ্রেম ও শোপিস','বিছানার দিকে মুখ করা।'],
+ ['ফুলের টব','পাতার ফাঁকে অস্বাভাবিক কিছু।'],
+ ['সকেট ও সুইচবোর্ড','অস্বাভাবিক ছিদ্র বা আলগা কভার।']
+];
+const KEY='hcc-checks';
+let done={};try{done=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}};
+function prog(){
+  const n=items.filter((_,i)=>done[i]).length;
+  $('#chkBar').style.width=(n/items.length*100)+'%';
+  $('#chkTxt').textContent=`${bn(n)} / ${bn(items.length)} দেখা হয়েছে`+(n===items.length?'। সব দেখা শেষ!':'');
+}
+$('#chk').innerHTML=items.map((it,i)=>`<li><label><input type="checkbox" data-i="${i}" ${done[i]?'checked':''}><div><b>${it[0]}</b><span>${it[1]}</span></div></label></li>`).join('');
+$('#chk').addEventListener('change',e=>{const i=e.target.dataset.i;if(i==null)return;if(e.target.checked)done[i]=1;else delete done[i];save();prog()});
+$('#bReset').onclick=()=>{done={};save();document.querySelectorAll('#chk input').forEach(c=>c.checked=false);prog()};
+prog();
+}
+</script>
+</body>
+</html>
